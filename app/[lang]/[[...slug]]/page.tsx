@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import { copy, languages, services, type Lang } from "@/lib/content";
 import { Website } from "@/components/website";
 import { getFirmBrand } from "@/lib/server/firm-brand";
+import { appointmentModes, type AppointmentMode } from "@/lib/appointments";
 const routes = [
   "",
   "services",
   "about",
   "contact",
+  "start",
   "appointments",
   "secretary",
   "quote",
@@ -47,6 +49,7 @@ export async function generateMetadata({
       services: t.nav[1],
       about: t.nav[2],
       contact: t.nav[3],
+      start: lang === "el" ? "Ψηφιακή εξυπηρέτηση" : "Digital legal assistance",
       appointments: lang === "el" ? "Ραντεβού" : "Appointments",
       secretary: lang === "el" ? "Γραμματεία" : "Secretary",
       quote: t.quote,
@@ -73,17 +76,18 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ lang: Lang; slug?: string[] }>;
-  searchParams: Promise<{ service?: string }>;
+  searchParams: Promise<{ service?: string; mode?: string }>;
 }) {
   const { lang, slug = [] } = await params;
   const route = slug.join("/");
   if (!routes.includes(route)) notFound();
-  const { service } = await searchParams;
+  const { service, mode } = await searchParams;
   return (
     <Website
       brandName={getFirmBrand().name}
       lang={lang}
       route={route}
+      initialMode={appointmentModes.includes(mode as AppointmentMode) ? mode as AppointmentMode : undefined}
       initialService={
         services.some((s) => s.slug === service) ? service : undefined
       }
