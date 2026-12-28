@@ -8,6 +8,8 @@ const routes = [
   "services",
   "about",
   "contact",
+  "appointments",
+  "secretary",
   "quote",
   "login",
   "register",
@@ -45,6 +47,8 @@ export async function generateMetadata({
       services: t.nav[1],
       about: t.nav[2],
       contact: t.nav[3],
+      appointments: lang === "el" ? "Ραντεβού" : "Appointments",
+      secretary: lang === "el" ? "Γραμματεία" : "Secretary",
       quote: t.quote,
       login: t.login,
       register: t.register,
@@ -59,7 +63,7 @@ export async function generateMetadata({
       languages: { el: `/el/${route}`, en: `/en/${route}` },
     },
     robots:
-      route.startsWith("portal") || route.startsWith("admin")
+      route.startsWith("portal") || route.startsWith("admin") || route === "secretary"
         ? { index: false, follow: false }
         : undefined,
   };

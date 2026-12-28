@@ -5,6 +5,8 @@ const routes = [
   "services",
   "about",
   "contact",
+  "appointments",
+  "secretary",
   "quote",
   "login",
   "register",
@@ -36,7 +38,7 @@ for (const lang of ["el", "en"]) {
     assert.ok(html.includes("ENDIKON"), "Brand");
     assert.ok(html.includes("<h1"), "Page heading");
     assert.ok(!html.includes('type="file"'), "No live file upload");
-    if (route.startsWith("portal") || route.startsWith("admin"))
+    if (route.startsWith("portal") || route.startsWith("admin") || route === "secretary")
       assert.ok(html.includes("noindex"), "Demo SEO");
     count++;
   }

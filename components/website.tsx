@@ -28,8 +28,10 @@ import {
   HeartHandshake,
   LaptopMinimal,
   Headset,
+  CalendarDays,
 } from "lucide-react";
 import { copy, services, type Lang } from "@/lib/content";
+import { AppointmentBooking, SecretaryWorkspace } from "./appointments";
 const icons = [ChartNoAxesCombined, Globe2, House, Layers3, Users, Files];
 const aboutIcons = [Compass, HeartHandshake, LaptopMinimal];
 const processIcons = [MessageSquare, FileText, Headset];
@@ -648,6 +650,7 @@ export function Website({
                   [t.clients, "admin/clients", Users],
                   [t.cases, "admin/cases", FolderOpen],
                   [t.quoteStatus, "admin/quotes", FileText],
+                  [lang === "el" ? "Γραμματεία" : "Secretary", "secretary", CalendarDays],
                 ]
               : [
                   [t.dashboard, "portal", LayoutDashboard],
@@ -1116,7 +1119,7 @@ export function Website({
         </div>
       ) : (
         <main id="main-content">
-          {route === "" ? (
+          {route === "appointments" ? <AppointmentBooking lang={lang} /> : route === "secretary" ? <SecretaryWorkspace lang={lang} /> : route === "" ? (
             <>
               <section className="hero">
                 <div className="hero-content">
@@ -1313,6 +1316,7 @@ export function Website({
                   <ShieldCheck size={27} />
                   <p>{t.notice}</p>
                 </div>
+                {route === "contact" && <div className="booking-contact-link">{button(lang === "el" ? "Ζητήστε ραντεβού" : "Request an appointment", "appointments")}</div>}
               </div>
               {form(route === "contact")}
             </section>
@@ -1343,7 +1347,7 @@ export function Website({
               </div>
             </section>
           )}
-          {!["login", "register", "quote", "contact"].includes(route) && (
+          {!["login", "register", "quote", "contact", "appointments", "secretary"].includes(route) && (
             <section className="cta">
               <div>
                 <span className="eyebrow">
@@ -1379,6 +1383,7 @@ export function Website({
             <span className="eyebrow">ENDIKON</span>
             <Link href={href("about")}>{t.nav[2]}</Link>
             <Link href={href("contact")}>{t.nav[3]}</Link>
+            <Link href={href("appointments")}>{lang === "el" ? "Ραντεβού" : "Appointments"}</Link>
             <Link href={href("login")}>{t.login}</Link>
           </div>
           <div>
