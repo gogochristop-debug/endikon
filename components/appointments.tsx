@@ -10,10 +10,10 @@ const stateNames={el:{requested:"Νέα αιτήματα",confirmed:"Επιβε�
 const modeIcons={office:MapPin,online:Video,phone:Phone};
 const times=Array.from({length:34},(_,i)=>String(6+Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00"));
 
-export function AppointmentBooking({lang}:{lang:Lang}) {
+export function AppointmentBooking({lang,initialMode="online"}:{lang:Lang;initialMode?:AppointmentMode}) {
   const el=lang==="el";
   const [enabled,setEnabled]=useState(false),[checked,setChecked]=useState(false);
-  const [mode,setMode]=useState<AppointmentMode>("office"),[date,setDate]=useState(""),[time,setTime]=useState("10:00");
+  const [mode,setMode]=useState<AppointmentMode>(initialMode),[date,setDate]=useState(""),[time,setTime]=useState("10:00");
   const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[submitted,setSubmitted]=useState(false);
   const requestId=useRef<string|null>(null);
   useEffect(()=>{

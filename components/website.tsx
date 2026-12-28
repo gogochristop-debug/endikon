@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { copy, services, type Lang } from "@/lib/content";
 import { AppointmentBooking, SecretaryWorkspace } from "./appointments";
+import { DigitalStart, DigitalJourney } from "./digital-start";
+import type { AppointmentMode } from "@/lib/appointments";
 const icons = [ChartNoAxesCombined, Globe2, House, Layers3, Users, Files];
 const aboutIcons = [Compass, HeartHandshake, LaptopMinimal];
 const processIcons = [MessageSquare, FileText, Headset];
@@ -40,11 +42,13 @@ export function Website({
   lang,
   route,
   initialService,
+  initialMode,
 }: {
   brandName: string;
   lang: Lang;
   route: string;
   initialService?: string;
+  initialMode?: AppointmentMode;
 }) {
   useEffect(() => {
     if (
@@ -588,16 +592,16 @@ export function Website({
             <Link
               className="mobile-nav-extra mobile-nav-quote"
               onClick={() => setMenu(false)}
-              href={href("quote")}
+              href={href("start")}
             >
-              {t.quote}
+              {lang === "el" ? "Ξεκινήστε online" : "Start online"}
               <ArrowUpRight size={17} aria-hidden="true" />
             </Link>
           </nav>
           <div className="header-actions">
             <div className="language">
               <Link
-                href={`/el${route ? "/" + route + (route === "quote" ? "?service=" + selected : "") : ""}`}
+                href={`/el${route ? "/" + route + (route === "quote" ? "?service=" + selected : route === "appointments" && initialMode ? "?mode=" + initialMode : "") : ""}`}
                 lang="el"
                 aria-current={lang === "el" ? "true" : undefined}
               >
@@ -605,7 +609,7 @@ export function Website({
               </Link>
               <span>/</span>
               <Link
-                href={`/en${route ? "/" + route + (route === "quote" ? "?service=" + selected : "") : ""}`}
+                href={`/en${route ? "/" + route + (route === "quote" ? "?service=" + selected : route === "appointments" && initialMode ? "?mode=" + initialMode : "") : ""}`}
                 lang="en"
                 aria-current={lang === "en" ? "true" : undefined}
               >
@@ -616,8 +620,8 @@ export function Website({
               {t.login}
               <ArrowUpRight size={14} />
             </Link>
-            <Link className="header-quote" href={href("quote")}>
-              {t.quote}
+            <Link className="header-quote" href={href("start")}>
+              {lang === "el" ? "Ξεκινήστε online" : "Start online"}
               <ArrowUpRight size={15} />
             </Link>
             <button
@@ -1119,7 +1123,7 @@ export function Website({
         </div>
       ) : (
         <main id="main-content">
-          {route === "appointments" ? <AppointmentBooking lang={lang} /> : route === "secretary" ? <SecretaryWorkspace lang={lang} /> : route === "" ? (
+          {route === "start" ? <DigitalStart lang={lang} /> : route === "appointments" ? <AppointmentBooking key={initialMode ?? "online"} lang={lang} initialMode={initialMode} /> : route === "secretary" ? <SecretaryWorkspace lang={lang} /> : route === "" ? (
             <>
               <section className="hero">
                 <div className="hero-content">
@@ -1134,7 +1138,7 @@ export function Website({
                   </h1>
                   <p>{t.intro}</p>
                   <div className="hero-buttons">
-                    {button(t.quote)}
+                    {button(lang === "el" ? "Ξεκινήστε online" : "Start online", "start")}
                     {button(t.explore, "services", true)}
                   </div>
                   <div className="trust">
@@ -1198,21 +1202,7 @@ export function Website({
                 </div>
                 {cards()}
               </section>
-              <section className="experience-section section" aria-labelledby="experience-heading">
-                <div className="experience-intro">
-                  <span className="eyebrow">ENDIKON / ${lang === "el" ? "Η ΠΡΟΣΕΓΓΙΣΗ ΜΑΣ" : "OUR APPROACH"}</span>
-                  <h2 id="experience-heading">${lang === "el" ? "Μια πιο καθαρή διαδρομή για κάθε νομικό ζήτημα." : "A clearer path through every legal matter."}</h2>
-                  <p>${lang === "el" ? "Ανακαλύψτε τις διαθέσιμες υπηρεσίες, περιγράψτε το αίτημά σας και ενημερωθείτε για τα επόμενα βήματα. Η ηλεκτρονική υποβολή αιτημάτων παραμένει σε δοκιμαστική λειτουργία." : "Explore the available services, outline your enquiry and understand the next steps. Online enquiry submission remains in demonstration mode."}</p>
-                  <Link href={href("services")} className="button secondary">${lang === "el" ? "Δείτε τις υπηρεσίες" : "Explore services"} <ArrowUpRight size={17} /></Link>
-                </div>
-                <div className="experience-points">
-                  {[
-                    [lang === "el" ? "01 / Εξερεύνηση" : "01 / Explore", lang === "el" ? "Επιλέξτε την υπηρεσία που ανταποκρίνεται στην ανάγκη σας." : "Find the service that fits your needs."],
-                    [lang === "el" ? "02 / Κατανόηση" : "02 / Understand", lang === "el" ? "Δείτε το αντικείμενο και τις βασικές πληροφορίες κάθε υπηρεσίας." : "Review the scope and key information for each service."],
-                    [lang === "el" ? "03 / Επόμενα βήματα" : "03 / Next steps", lang === "el" ? "Ενημερωθείτε για τη διαδικασία, χωρίς να καταχωρίζετε πραγματικά δεδομένα στη δοκιμαστική φόρμα." : "Learn about the process without entering real data in the demo form."]
-                  ].map(([heading, description]) => <div className="experience-point" key={heading}><h3>{heading}</h3><p>{description}</p></div>)}
-                </div>
-              </section>
+              <DigitalJourney lang={lang} />
               <section className="process section">
                 <span className="eyebrow">{t.processTag}</span>
                 <h2>{t.processTitle}</h2>
@@ -1347,7 +1337,7 @@ export function Website({
               </div>
             </section>
           )}
-          {!["login", "register", "quote", "contact", "appointments", "secretary"].includes(route) && (
+          {!["login", "register", "quote", "contact", "appointments", "secretary", "start"].includes(route) && (
             <section className="cta">
               <div>
                 <span className="eyebrow">
@@ -1358,7 +1348,7 @@ export function Website({
                 <h2>{t.ctaTitle}</h2>
                 <p>{t.ctaText}</p>
               </div>
-              {button(t.quote)}
+              {button(lang === "el" ? "Ξεκινήστε online" : "Start online", "start")}
             </section>
           )}
         </main>
@@ -1384,14 +1374,15 @@ export function Website({
             <Link href={href("about")}>{t.nav[2]}</Link>
             <Link href={href("contact")}>{t.nav[3]}</Link>
             <Link href={href("appointments")}>{lang === "el" ? "Ραντεβού" : "Appointments"}</Link>
+            <Link href={href("start")}>{lang === "el" ? "Ψηφιακή εξυπηρέτηση" : "Digital assistance"}</Link>
             <Link href={href("login")}>{t.login}</Link>
           </div>
           <div>
             <span className="eyebrow">
               {lang === "el" ? "ΤΟ ΕΠΟΜΕΝΟ ΒΗΜΑ" : "YOUR NEXT STEP"}
             </span>
-            <Link className="text-link" href={href("quote")}>
-              {t.quote}
+            <Link className="text-link" href={href("start")}>
+              {lang === "el" ? "Ξεκινήστε online" : "Start online"}
               <ArrowUpRight size={18} />
             </Link>
             <span className="domain">endikon.com</span>

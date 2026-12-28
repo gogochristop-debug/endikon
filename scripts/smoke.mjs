@@ -5,6 +5,7 @@ const routes = [
   "services",
   "about",
   "contact",
+  "start",
   "appointments",
   "secretary",
   "quote",
@@ -60,6 +61,14 @@ assert.equal((await fetch(`${base}/icon.png`)).status, 200);
 assert.equal((await fetch(`${base}/apple-icon.png`)).status, 200);
 const quote = await (await fetch(`${base}/en/quote?service=immigration`)).text();
 assert.match(quote, /<option[^>]*value="immigration"[^>]*selected/, "Quote query selection");
+const guide = await (await fetch(`${base}/el/start`)).text();
+assert.match(guide, /Ξεκινήστε από τον χώρο σας/);
+assert.match(guide, /name="digital-goal"/);
+assert.ok(!guide.includes('name="email"'), "Guide collects no email");
+const remote = await (await fetch(`${base}/en/appointments?mode=phone`)).text();
+assert.match(remote, /<input[^>]*value="phone"[^>]*checked|<input[^>]*checked[^>]*value="phone"/, "Phone preference preselected");
+const invalidMode = await (await fetch(`${base}/en/appointments?mode=invalid`)).text();
+assert.match(invalidMode, /<input[^>]*value="online"[^>]*checked|<input[^>]*checked[^>]*value="online"/, "Invalid mode defaults to online");
 console.log(
   `PASS: ${count} localized routes, demo metadata, disabled uploads, 404s, Greek redirect, static assets and quote preselection.`,
 );

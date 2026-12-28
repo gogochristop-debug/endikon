@@ -1769,3 +1769,40 @@ body { background: var(--paper); color: var(--ink); }
 .secretary-actions .button,.secretary-controls .button{font-size:14px;padding:10px 14px;min-height:42px}
 @media(max-width:850px){.booking-section{grid-template-columns:1fr}.secretary-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.secretary-actions{grid-column:1/-1;justify-content:flex-start}.secretary-head{flex-direction:column}}
 @media(max-width:420px){.booking-modes{grid-template-columns:1fr}.booking-modes label{flex-direction:row;justify-content:flex-start;text-align:left}.booking-two,.secretary-row{grid-template-columns:1fr}.secretary-actions{grid-column:auto}.secretary-actions .button{flex:1;justify-content:center}}
+
+/* Digital-first service guide, scoped to the new public journey. */
+.digital-start{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,5vw,75px);align-items:start}
+.digital-start h1{margin:16px 0 24px;font-size:clamp(2.5rem,4.4vw,4.2rem)}
+.digital-start-intro{min-width:0}
+.digital-process-note{display:flex;align-items:flex-start;gap:12px;padding:17px 0;margin-bottom:12px;color:var(--teal);font-size:16px}
+.digital-process-note svg{flex:none;margin-top:3px}
+.digital-start-panel{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,34px);display:grid;gap:22px;min-width:0}
+.digital-start-panel fieldset{margin:0;padding:0;border:0;min-width:0}
+.digital-start-panel legend{font-weight:700;font-size:18px;margin:0 0 14px;line-height:1.4}
+.digital-goals{display:grid;gap:10px}
+.digital-goals label,.digital-modes label{display:flex;align-items:center;gap:12px;border:1px solid #d5ddd3;padding:13px;border-radius:8px;cursor:pointer;line-height:1.45;font-size:15px;min-width:0}
+.digital-goals label.chosen,.digital-modes label.chosen{background:#edf3ed;border-color:var(--teal);color:var(--teal)}
+.digital-goals input,.digital-modes input{width:17px;height:17px;accent-color:var(--teal);flex:none}
+.digital-goals svg,.digital-modes svg{flex:none;color:var(--teal)}
+.digital-goals strong,.digital-goals small{display:block;overflow-wrap:anywhere}
+.digital-goals small{color:var(--muted);font-size:14px}
+.digital-next{border-top:1px solid var(--line);padding-top:20px;display:grid;gap:13px;min-width:0}
+.digital-next label{font-size:15px;font-weight:600}
+.digital-next select{background:#fbfcfa;border:1px solid #cbd2c8;border-radius:6px;padding:11px;width:100%;min-width:0;min-height:48px;color:var(--ink);font-size:16px}
+.digital-next .button{width:100%;justify-content:center;white-space:normal}
+.digital-next .text-link{white-space:normal;line-height:1.45;font-size:15px}
+.digital-status{background:#f4eee3;color:#665536;padding:12px 14px;border-radius:6px;font-size:14px;line-height:1.6}
+.digital-modes{display:grid;gap:8px}
+.digital-journey{padding-block:clamp(45px,6vw,90px)}
+.digital-journey-head{display:flex;gap:20px;align-items:end;justify-content:space-between;margin-bottom:26px}
+.digital-journey-head h2{margin-top:12px;max-width:22ch}
+.digital-journey-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.digital-journey-grid article{display:grid;align-content:start;gap:12px;border:1px solid #d5dad1;background:#fff;border-radius:10px;padding:24px;min-width:0}
+.digital-journey-grid svg{color:var(--teal)}
+.digital-journey-grid h3{font-size:24px;line-height:1.3}
+.digital-journey-grid p,.digital-journey-note{color:var(--muted);font-size:15px;line-height:1.7}
+.digital-journey-note{margin-top:18px;max-width:85ch}
+@media(max-width:850px){.digital-start{grid-template-columns:minmax(0,1fr)}.digital-journey-grid{grid-template-columns:1fr}.digital-journey-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.digital-goals label{padding:10px;gap:9px}.digital-next .button{padding-inline:10px}.digital-start-panel{padding:16px}}
+/* Keep the existing hero note inside the clipped artwork on desktop. */
+@media(min-width:801px){.hero-art .floating-note{left:16px}}
