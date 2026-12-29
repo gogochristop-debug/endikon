@@ -98,3 +98,32 @@ APPOINTMENTS_DB before testing the secure dashboard. Do not apply 0002 to CRM DB
 Test secretary Access authorization and wrong-status/channel denial; verify SQLite
 constraints and retention cascade in staging, then get approval for production.
 The demo remains non-persistent; the receipt is not evidence of actual delivery.
+
+## Remote calendar and direct booking (owner direction)
+
+- Preferred secretary mailbox: secretary@endikon.com. The owner selected the
+  address; mailbox creation, verified login, sending configuration and access
+  policy are still pending. Do not send email or assign Access based on this
+  document alone.
+- Owner specified 09:00–19:00, one-hour remote appointments, and automatic
+  booking when the slot is available. Ten starts per operating day (09:00–18:00),
+  Europe/Athens. Operating weekdays/holidays remain unconfirmed. The local demo
+  displays only these example hourly times, not real availability.
+- For staging use a dedicated JSON configuration in REMOTE_APPOINTMENT_SCHEDULE:
+  e.g. {"duration":60,"days":{"1":[{"start":9,"end":19}]},"closedDates":[]}
+  where 1=Monday, 7=Sunday. The example is not approved business days. Add each
+  confirmed operating day and explicit holidays before activation.
+  Missing/invalid schedule disables live remote intake. REMOTE_AUTO_BOOKING_ENABLED
+  must be exactly true to reserve remote appointments on submit; otherwise
+  the existing manual confirmation flow applies. In-office flow stays manual.
+- GET availability returns only open start times and duration, never client
+  information. Confirmed and completed intervals are excluded. The isolated
+  appointment DB requires additive migration 0003_booking_duration.sql following
+  0001 and 0002; it defaults historical appointments to 30 minutes and rejects
+  overlapping confirmed/completed intervals even for concurrent operations.
+- Automatic reservations are shown as confirmed in the secretary dashboard
+  and require separate manual client contact. Meeting links/email automation
+  remain unconfigured. No payment, new real mailbox or production deployment.
+- Before enabling: confirm weekdays, holidays, privacy/retention, anti-abuse and
+  Access settings; test real Cloudflare D1 interval races and idempotent retry,
+  rollback plan and mobile calendar. Apply migrations to isolated staging only.
