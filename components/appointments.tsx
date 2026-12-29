@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState, type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarDays, Clock3, MapPin, Video, Phone, CheckCircle2, ShieldCheck} from "lucide-react";
-import {appointmentModes,appointmentStates,appointmentTransitions,localDateTime,validSlot, type AppointmentMode,type AppointmentRow,type AppointmentState} from "@/lib/appointments";
+import {appointmentModes,appointmentStates,appointmentTransitions,localDateTime,validSlot,isContactState, type ContactChannel, type AppointmentMode,type AppointmentRow,type AppointmentState} from "@/lib/appointments";
 import type {Lang} from "@/lib/content";
 
 const modeNames={el:{office:"Δια ζώσης",online:"Διαδικτυακά",phone:"Τηλεφωνικά"},en:{office:"In person",online:"Online",phone:"Telephone"}};
@@ -107,7 +107,7 @@ export function SecretaryWorkspace({lang}:{lang:Lang}) {
       if(to==="confirmed"&&demoRows.some(r=>r.id!==row.id&&r.date===row.date&&r.time===row.time&&["confirmed","completed"].includes(r.status))){
         setNotice(el?"Η ώρα έχει ήδη επιβεβαιωθεί για άλλο δοκιμαστικό ραντεβού.":"This slot is already confirmed for another sample appointment.");return;
       }
-      setDemoRows(prev=>prev.map(r=>r.id===row.id?{...r,status:to}:r));
+      setDemoRows(prev=>prev.map(r=>r.id===row.id?{...r,status:to,contacted_at:null,contact_channel:null}:r));
       setNotice(el?"Η δοκιμαστική κατάσταση άλλαξε. Δεν έγινε αποστολή ειδοποίησης.":"Sample status updated. No notification was sent.");return;
     }
     const epoch=generation.current;setBusy(true);
@@ -119,6 +119,26 @@ export function SecretaryWorkspace({lang}:{lang:Lang}) {
       setRows(prev=>prev.filter(r=>r.id!==row.id));
       setNotice(el?"Η κατάσταση ενημερώθηκε. Επικοινώνησε με τον πελάτη για επιβεβαίωση.":"Status updated. Contact the client to confirm.");
     }catch{if(epoch===generation.current)setNotice(el?"Η ενημέρωση δεν επιβεβαιώθηκε.":"Update not confirmed.");}
+    finally{if(epoch===generation.current)setBusy(false);}
+  }
+  async function recordContact(row:AppointmentRow,channel:ContactChannel) {
+    if(busy||!isContactState(row.status)||row.contacted_at||!(channel==="email"?row.email:row.phone))return;
+    if(!window.confirm(el?"Επιβεβαιώνεις ότι ενημέρωσες ήδη τον πελάτη; Αυτή η ενέργεια δεν στέλνει μήνυμα.":"Confirm that you have already contacted the client. This action does not send a message."))return;
+    if(mode==="demo"){
+      setDemoRows(prev=>prev.map(r=>r.id===row.id&&r.status===row.status?{...r,contacted_at:new Date().toISOString(),contact_channel:channel}:r));
+      setNotice(el?"Δοκιμαστική καταγραφή ενημέρωσης. Δεν στάλθηκε μήνυμα.":"Sample contact recorded. No message was sent.");return;
+    }
+    const epoch=generation.current;setBusy(true);setNotice("");
+    try{
+      const res=await fetch("/api/secretary/appointments/contact",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:row.id,status:row.status,channel})});
+      if(epoch!==generation.current)return;
+      if(res.status===409){setNotice(el?"Η κατάσταση άλλαξε. Ανανέωσε τη λίστα.":"The status changed. Refresh the list.");return;}
+      if(!res.ok)throw Error();
+      const p=await res.json();
+      if(epoch!==generation.current)return;
+      setRows(prev=>prev.map(r=>r.id===row.id&&r.status===row.status?{...r,contacted_at:p.contacted_at,contact_channel:p.contact_channel}:r));
+      setNotice(el?"Καταγράφηκε η χειροκίνητη ενημέρωση. Δεν στάλθηκε αυτόματο μήνυμα.":"Manual contact recorded. No automatic message sent.");
+    }catch{if(epoch===generation.current)setNotice(el?"Η καταγραφή ενημέρωσης δεν επιβεβαιώθηκε.":"Contact recording was not confirmed.");}
     finally{if(epoch===generation.current)setBusy(false);}
   }
   const actionLabels={requested:"",confirmed:el?"Επιβεβαίωση":"Confirm",declined:el?"Απόρριψη":"Decline",cancelled:el?"Ακύρωση":"Cancel",completed:el?"Ολοκλήρωση":"Complete"};
@@ -137,6 +157,7 @@ export function SecretaryWorkspace({lang}:{lang:Lang}) {
         <div><h3>{r.name}</h3><span className="secretary-mode"><Icon size={16}/>{modeNames[lang][r.mode]}</span><p className="booking-muted">{r.email||""}{r.email&&r.phone?" · ":""}{r.phone||""}</p></div>
         <div className="secretary-date"><CalendarDays size={18}/>{r.date}<Clock3 size={18}/>{r.time}</div>
         <div className="secretary-actions">{appointmentTransitions[r.status].map(to=><button className={to==="confirmed"?"button":"button secondary"} type="button" key={to} disabled={busy||(mode==="live"&&to==="confirmed"&&(r.date+"T"+r.time<=localDateTime(new Date()).date+"T"+localDateTime(new Date()).time))} onClick={()=>void change(r,to)}>{to==="confirmed"&&<CheckCircle2 size={16}/>} {actionLabels[to]}</button>)}</div>
+        {isContactState(r.status)&&<div className="secretary-contact"><strong>{r.contacted_at?(el?"Ενημερώθηκε χειροκίνητα":"Manually contacted"):(el?"Εκκρεμεί ενημέρωση πελάτη":"Client contact pending")}</strong>{r.contacted_at?<p className="booking-muted">{r.contact_channel==="email"?"Email":(el?"Τηλέφωνο":"Phone")} · {new Intl.DateTimeFormat(el?"el-GR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Athens"}).format(new Date(r.contacted_at))}</p>:<><p className="booking-muted">{el?"Καταχώρισε μόνο αφού επικοινωνήσεις με τον πελάτη.":"Record only after contacting the client."}</p><div className="secretary-actions">{r.email&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void recordContact(r,"email")}>{el?"Ενημέρωσα με email":"Contacted by email"}</button>}{r.phone&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void recordContact(r,"phone")}>{el?"Ενημέρωσα τηλεφωνικά":"Contacted by phone"}</button>}</div></>}</div>}
       </article>;})}
       {mode==="live"&&<div className="secretary-controls"><button className="button secondary" type="button" disabled={busy||offset===0} onClick={()=>changeFilter(status,Math.max(0,offset-25))}>{el?"Προηγούμενα":"Previous"}</button><button className="button secondary" type="button" disabled={busy||!more} onClick={()=>changeFilter(status,offset+25)}>{el?"Επόμενα":"Next"}</button></div>}
       {notice&&<p className="booking-result" role="status">{notice}</p>}
