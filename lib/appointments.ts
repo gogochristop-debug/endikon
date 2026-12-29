@@ -9,7 +9,7 @@ export const appointmentTransitions: Record<AppointmentState, readonly Appointme
 };
 export const appointmentTimeZone = "Europe/Athens";
 export type AppointmentInput = { requestId: string; name: string; email: string; phone: string; mode: AppointmentMode; date: string; time: string; consent: true };
-export type AppointmentRow = { id: string; name: string; email: string | null; phone: string | null; mode: AppointmentMode; date: string; time: string; status: AppointmentState; created_at: string };
+export type AppointmentRow = { id: string; name: string; email: string | null; phone: string | null; mode: AppointmentMode; date: string; time: string; status: AppointmentState; created_at: string; contacted_at?: string | null; contact_channel?: ContactChannel | null };
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -50,4 +50,17 @@ export function validateAppointment(input: unknown, now = new Date()): Appointme
 export function canChangeAppointment(from: unknown,to: unknown): boolean {
   return appointmentStates.includes(from as AppointmentState) &&
     appointmentTransitions[from as AppointmentState].includes(to as AppointmentState);
+}
+
+export const contactStates = ["confirmed","declined","cancelled"] as const;
+export type ContactState = typeof contactStates[number];
+export type ContactChannel = "email" | "phone";
+export function isContactState(value: unknown): value is ContactState {
+  return contactStates.some(status=>status===value);
+}
+export function validateContactReceipt(input: unknown): {id:string;status:ContactState;channel:ContactChannel}|null {
+  if(!input||typeof input!=="object"||Array.isArray(input))return null;
+  const p=input as Record<string,unknown>;
+  if(Object.keys(p).some(key=>!["id","status","channel"].includes(key))||!isUuid(p.id)||!isContactState(p.status)||(p.channel!=="email"&&p.channel!=="phone"))return null;
+  return {id:p.id,status:p.status,channel:p.channel};
 }
