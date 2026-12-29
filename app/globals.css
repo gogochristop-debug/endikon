@@ -1806,3 +1806,7 @@ body { background: var(--paper); color: var(--ink); }
 @media(max-width:420px){.digital-goals label{padding:10px;gap:9px}.digital-next .button{padding-inline:10px}.digital-start-panel{padding:16px}}
 /* Keep the existing hero note inside the clipped artwork on desktop. */
 @media(min-width:801px){.hero-art .floating-note{left:16px}}
+
+.secretary-contact{grid-column:1/-1;border-top:1px solid var(--line);padding-top:.75rem;min-width:0}
+.secretary-contact strong{display:block;margin-bottom:.3rem}
+.secretary-contact .secretary-actions{justify-content:flex-start;flex-wrap:wrap;margin-top:.5rem}
