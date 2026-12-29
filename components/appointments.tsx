@@ -4,6 +4,8 @@ import Link from "next/link";
 import {CalendarDays, Clock3, MapPin, Video, Phone, CheckCircle2, ShieldCheck} from "lucide-react";
 import {appointmentModes,appointmentStates,appointmentTransitions,localDateTime,validSlot,isContactState, type ContactChannel, type AppointmentMode,type AppointmentRow,type AppointmentState} from "@/lib/appointments";
 import type {Lang} from "@/lib/content";
+import {AppointmentCalendar} from "./appointment-calendar";
+import {hourlySlots} from "@/lib/appointment-calendar";
 
 const modeNames={el:{office:"Δια ζώσης",online:"Διαδικτυακά",phone:"Τηλεφωνικά"},en:{office:"In person",online:"Online",phone:"Telephone"}};
 const stateNames={el:{requested:"Νέα αιτήματα",confirmed:"Επιβεβαιωμένα",declined:"Απορριφθέντα",cancelled:"Ακυρωμένα",completed:"Ολοκληρωμένα"},en:{requested:"New requests",confirmed:"Confirmed",declined:"Declined",cancelled:"Cancelled",completed:"Completed"}};
@@ -12,59 +14,69 @@ const times=Array.from({length:34},(_,i)=>String(6+Math.floor(i/2)).padStart(2,"
 
 export function AppointmentBooking({lang,initialMode="online"}:{lang:Lang;initialMode?:AppointmentMode}) {
   const el=lang==="el";
-  const [enabled,setEnabled]=useState(false),[checked,setChecked]=useState(false);
-  const [mode,setMode]=useState<AppointmentMode>(initialMode),[date,setDate]=useState(""),[time,setTime]=useState("10:00");
+  const [enabled,setEnabled]=useState(false),[checked,setChecked]=useState(false),[autoConfirm,setAutoConfirm]=useState(false),[duration,setDuration]=useState<number|null>(null),[available,setAvailable]=useState<string[]>([]),[availabilityError,setAvailabilityError]=useState(false),[refresh,setRefresh]=useState(0);
+  const [mode,setMode]=useState<AppointmentMode>(initialMode),[date,setDate]=useState(""),[time,setTime]=useState("");
   const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[submitted,setSubmitted]=useState(false);
   const requestId=useRef<string|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
-    fetch("/api/appointments",{cache:"no-store",signal:controller.signal}).then(async res=>{
-      if(!res.ok)throw Error();const data=await res.json();if(!controller.signal.aborted)setEnabled(data.enabled===true);
-    }).catch(()=>{}).finally(()=>{if(!controller.signal.aborted)setChecked(true);});
+    const params=new URLSearchParams({mode});if(date)params.set("date",date);
+    fetch("/api/appointments?"+params,{cache:"no-store",signal:controller.signal}).then(async res=>{
+      if(!res.ok)throw Error();const data=await res.json();if(controller.signal.aborted)return;
+      setEnabled(data.enabled===true);setAutoConfirm(data.autoConfirm===true);setDuration(typeof data.duration==="number"?data.duration:null);setAvailable(Array.isArray(data.slots)?data.slots.filter((v:unknown)=>typeof v==="string"&&hourlySlots.includes(v)):[]);setAvailabilityError(false);
+    }).catch(()=>{if(!controller.signal.aborted)setAvailabilityError(true);}).finally(()=>{if(!controller.signal.aborted)setChecked(true);});
     return ()=>controller.abort();
-  },[]);
+  },[mode,date,refresh]);
   const reset=()=>{requestId.current=null;setNotice("");setSubmitted(false);};
+  function chooseDate(next:string){if(next===date)return;reset();setChecked(false);setAvailable([]);setTime("");setDate(next);}
+  function chooseMode(next:AppointmentMode){if(next===mode)return;reset();setChecked(false);setAvailable([]);setTime("");setMode(next);}
+  const slots=date?(enabled&&mode!=="office"?available:(mode==="office"?times:hourlySlots.filter(t=>t>="09:00"&&t<"19:00")).filter(t=>validSlot(date,t,new Date()))):[];
   async function submit(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();if(busy||submitted)return;
+    event.preventDefault();if(busy||submitted||!checked||availabilityError||!slots.includes(time))return;
     if(!validSlot(date,time,new Date())){setNotice(el?"Επίλεξε μελλοντική ημερομηνία και ώρα μέσα στις επόμενες 90 ημέρες.":"Choose a future date and time within the next 90 days.");return;}
     if(!enabled){
-      setNotice(el?"Δοκιμαστικό αίτημα δημιουργήθηκε μόνο στην οθόνη. Δεν στάλθηκε ή αποθηκεύτηκε τίποτα.":"Demo request created on screen only. Nothing was sent or saved.");return;
+      setNotice(mode==="office"?(el?"Δοκιμαστικό αίτημα μόνο στην οθόνη. Δεν στάλθηκε ή αποθηκεύτηκε τίποτα.":"Demo request on screen only. Nothing was sent or saved."):(el?"Δοκιμαστική κράτηση · δεν δεσμεύτηκε πραγματικό ραντεβού και δεν στάλθηκε τίποτα.":"Demo booking · no real appointment was reserved or message sent."));return;
     }
     const form=new FormData(event.currentTarget);
     requestId.current??=crypto.randomUUID();
     setBusy(true);setNotice("");
     try{
       const res=await fetch("/api/appointments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requestId:requestId.current,name:form.get("name"),email:form.get("email"),phone:form.get("phone"),consent:form.has("consent"),mode,date,time})});
+      if(res.status===409){setNotice(el?"Η ώρα δεν είναι πλέον διαθέσιμη. Επιλέξτε άλλη ώρα.":"This time is no longer available. Choose another slot.");setTime("");requestId.current=null;setChecked(false);setRefresh(r=>r+1);return;}
       if(!res.ok)throw Error();
       const p=await res.json();setSubmitted(true);
-      setNotice((el?"Το αίτημα καταχωρίστηκε και αναμένει επικοινωνία από τη γραμματεία. Κωδικός: ":"Your request was recorded and awaits contact from the secretary. Reference: ")+p.reference);
+      const message=p.status==="confirmed"?(el?"Το ραντεβού κρατήθηκε. Η γραμματεία θα επικοινωνήσει για τις οδηγίες σύνδεσης. Κωδικός: ":"Your appointment is reserved. The secretary will contact you with connection details. Reference: "):p.status==="requested"?(el?"Το αίτημα καταχωρίστηκε και αναμένει επικοινωνία από τη γραμματεία. Κωδικός: ":"Your request was recorded and awaits contact from the secretary. Reference: "):(el?"Το προηγούμενο αίτημα υπάρχει. Επικοινωνήστε με τη γραμματεία. Κωδικός: ":"The previous request exists. Contact the secretary. Reference: ");
+      setNotice(message+p.reference);
     }catch{setNotice(el?"Η καταχώριση δεν επιβεβαιώθηκε. Δοκίμασε ξανά ή επικοινώνησε με το γραφείο.":"Submission was not confirmed. Retry or contact the office.");}
     finally{setBusy(false);}
   }
   return <section className="section page-section booking-section">
     <div><span className="eyebrow">{el?"ΕΠΙΚΟΙΝΩΝΙΑ":"CONTACT"}</span><h1>{el?"Ζητήστε ραντεβού":"Request an appointment"}</h1>
-      <p className="lead">{el?"Επιλέξτε τον τρόπο και τον χρόνο που σας εξυπηρετεί. Η γραμματεία θα επιβεβαιώσει τη διαθεσιμότητα και θα επικοινωνήσει μαζί σας.":"Choose your preferred meeting format and time. The secretary will confirm availability and contact you."}</p>
-      <div className="booking-info"><CalendarDays/><p>{el?"Η επιλογή ώρας είναι αίτημα, όχι αυτόματη κράτηση.":"Your preferred time is a request, not an automatic booking."}</p></div>
+      <p className="lead">{el?"Επιλέξτε τρόπο συνάντησης, ημέρα και ώρα. Η γραμματεία θα επικοινωνήσει για τις οδηγίες του ραντεβού.":"Choose the meeting format, date and time. The secretary will contact you with appointment details."}</p>
+      <div className="booking-info"><CalendarDays/><p>{autoConfirm?(el?"Η διαθέσιμη ώρα κρατείται κατά την επιτυχή υποβολή.":"A free slot is reserved when submission succeeds."):(el?"Η επιλογή ώρας είναι αίτημα, όχι αυτόματη κράτηση.":"Your preferred time is a request, not an automatic booking.")}</p></div>
       <div className="booking-info"><ShieldCheck/><p>{el?"Μην αποστέλλετε στοιχεία υπόθεσης ή εμπιστευτικά έγγραφα μέσω της φόρμας.":"Do not submit case details or confidential documents through this form."}</p></div>
       <Link className="text-link" href={`/${lang}/contact`}>{el?"Επικοινωνία με το γραφείο":"Contact the office"}</Link>
     </div>
     <form className="booking-panel" onSubmit={submit} onChange={reset}>
-      <div className="booking-banner" role="status">{!checked?(el?"Έλεγχος διαθεσιμότητας συστήματος…":"Checking system availability…"):enabled?(el?"Αίτημα προς τη γραμματεία":"Request to the secretary"):(el?"Δοκιμαστική λειτουργία · Δεν καταχωρίζονται πραγματικά αιτήματα":"Demo mode · No real requests are recorded")}</div>
+      <div className="booking-banner" role="status">{!checked?(el?"Έλεγχος διαθεσιμότητας συστήματος…":"Checking system availability…"):availabilityError?(el?"Αδυναμία ελέγχου · ανανεώστε τη σελίδα":"Unable to check · refresh the page"):enabled?(autoConfirm?(el?"Απευθείας κράτηση τηλεραντεβού":"Direct remote booking"):(el?"Αίτημα προς τη γραμματεία":"Request to the secretary")):(el?"Δοκιμαστική λειτουργία · Δεν καταχωρίζονται πραγματικά αιτήματα":"Demo mode · No real requests are recorded")}</div>
       <fieldset disabled={busy||!checked}><legend>{el?"Τρόπος συνάντησης":"Meeting format"}</legend><div className="booking-modes">
-        {appointmentModes.map(m=>{const Icon=modeIcons[m];return <label key={m} className={mode===m?"selected":""}><input type="radio" name="mode" value={m} checked={mode===m} onChange={()=>setMode(m)}/><Icon size={21}/><span>{modeNames[lang][m]}</span></label>;})}
+        {appointmentModes.map(m=>{const Icon=modeIcons[m];return <label key={m} className={mode===m?"selected":""}><input type="radio" name="mode" value={m} checked={mode===m} onChange={()=>chooseMode(m)}/><Icon size={21}/><span>{modeNames[lang][m]}</span></label>;})}
       </div></fieldset>
-      <fieldset disabled={busy||!checked}><legend>{el?"Επιθυμητή ημερομηνία και ώρα":"Preferred date and time"}</legend><div className="booking-two">
-        <label>{el?"Ημερομηνία":"Date"}<input name="date" type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label>
-        <label>{el?"Ώρα Ελλάδας":"Greece time"}<select name="time" value={time} onChange={e=>setTime(e.target.value)}>{times.map(t=><option key={t}>{t}</option>)}</select></label>
-      </div></fieldset>
-      {enabled&&<fieldset disabled={busy}><legend>{el?"Στοιχεία επικοινωνίας":"Contact details"}</legend>
+      <fieldset disabled={busy||submitted}><legend>{el?"Επιλέξτε ημερομηνία και ώρα":"Choose a date and time"}</legend>
+        <AppointmentCalendar lang={lang} date={date} onSelect={chooseDate} disabled={busy||submitted}/>
+        {date&&<div className="calendar-times"><div className="calendar-time-heading"><strong>{el?"Ώρα Ελλάδας":"Greece time"}</strong>{(duration||mode!=="office")&&<span className="booking-muted">{enabled?duration??60:60} {el?"λεπτά":"min"}</span>}</div>
+          {!checked?<p role="status">{el?"Έλεγχος ωρών…":"Checking times…"}</p>:availabilityError?<p role="status">{el?"Δεν φορτώθηκαν οι ώρες.":"Times could not be loaded."}</p>:slots.length===0?<p className="booking-muted">{el?"Δεν υπάρχουν επιλογές για αυτή την ημέρα.":"No time options for this day."}</p>:<div className="calendar-slot-grid" role="group" aria-label={el?"Επιλογή ώρας":"Choose time"}>{slots.map(t=><button type="button" key={t} aria-pressed={time===t} className={time===t?"calendar-slot selected":"calendar-slot"} disabled={busy||submitted} onClick={()=>{reset();setTime(t);}}>{t}</button>)}</div>}
+          {!enabled&&checked&&!availabilityError&&<p className="booking-muted">{el?"Ενδεικτικές ώρες, όχι πραγματική διαθεσιμότητα.":"Sample times, not real availability."}</p>}
+        </div>}
+      </fieldset>
+      {enabled&&!availabilityError&&<fieldset disabled={busy||submitted||!checked}><legend>{el?"Στοιχεία επικοινωνίας":"Contact details"}</legend>
         <label>{el?"Ονοματεπώνυμο":"Full name"}<input name="name" autoComplete="name" maxLength={120} required/></label>
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required={mode==="online"}/></label>
         <label>{el?"Τηλέφωνο":"Telephone"}<input name="phone" type="tel" autoComplete="tel" maxLength={40} required={mode==="phone"}/></label>
         <p className="booking-muted">{el?"Συμπληρώστε τουλάχιστον email ή τηλέφωνο.":"Enter at least an email or telephone number."}</p>
         <label className="booking-consent"><input type="checkbox" name="consent" required/>{el?"Ζητώ να χρησιμοποιηθούν τα στοιχεία επικοινωνίας μου για τη διαχείριση του αιτήματος ραντεβού.":"I request that my contact details be used to manage this appointment request."}</label>
       </fieldset>}
-      <button className="button" type="submit" disabled={!checked||busy||submitted}>{enabled?(el?"Υποβολή αιτήματος":"Submit request"):(el?"Δοκιμή αιτήματος":"Try sample request")} <CalendarDays size={18}/></button>
+      <button className="button" type="submit" disabled={!checked||availabilityError||busy||submitted||!slots.includes(time)}>{enabled?(autoConfirm?(el?"Κλείσιμο τηλεραντεβού":"Book remote appointment"):(el?"Υποβολή αιτήματος":"Submit request")):(mode==="office"?(el?"Δοκιμή αιτήματος":"Try sample request"):(el?"Δοκιμή κράτησης":"Try sample booking"))} <CalendarDays size={18}/></button>
       {notice&&<p className="booking-result" role="status">{notice}</p>}
     </form>
   </section>;
@@ -155,7 +167,7 @@ export function SecretaryWorkspace({lang}:{lang:Lang}) {
       {!busy&&visible.length===0&&<p className="booking-muted">{el?"Δεν εμφανίζονται ραντεβού σε αυτή την κατάσταση.":"No appointments displayed for this status."}</p>}
       {visible.map(r=>{const Icon=modeIcons[r.mode];return <article className="secretary-row" key={r.id}>
         <div><h3>{r.name}</h3><span className="secretary-mode"><Icon size={16}/>{modeNames[lang][r.mode]}</span><p className="booking-muted">{r.email||""}{r.email&&r.phone?" · ":""}{r.phone||""}</p></div>
-        <div className="secretary-date"><CalendarDays size={18}/>{r.date}<Clock3 size={18}/>{r.time}</div>
+        <div className="secretary-date"><CalendarDays size={18}/>{r.date}<Clock3 size={18}/>{r.time}{r.duration_minutes&&<span className="booking-muted">{r.duration_minutes} {el?"λεπτά":"min"}</span>}</div>
         <div className="secretary-actions">{appointmentTransitions[r.status].map(to=><button className={to==="confirmed"?"button":"button secondary"} type="button" key={to} disabled={busy||(mode==="live"&&to==="confirmed"&&(r.date+"T"+r.time<=localDateTime(new Date()).date+"T"+localDateTime(new Date()).time))} onClick={()=>void change(r,to)}>{to==="confirmed"&&<CheckCircle2 size={16}/>} {actionLabels[to]}</button>)}</div>
         {isContactState(r.status)&&<div className="secretary-contact"><strong>{r.contacted_at?(el?"Ενημερώθηκε χειροκίνητα":"Manually contacted"):(el?"Εκκρεμεί ενημέρωση πελάτη":"Client contact pending")}</strong>{r.contacted_at?<p className="booking-muted">{r.contact_channel==="email"?"Email":(el?"Τηλέφωνο":"Phone")} · {new Intl.DateTimeFormat(el?"el-GR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Athens"}).format(new Date(r.contacted_at))}</p>:<><p className="booking-muted">{el?"Καταχώρισε μόνο αφού επικοινωνήσεις με τον πελάτη.":"Record only after contacting the client."}</p><div className="secretary-actions">{r.email&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void recordContact(r,"email")}>{el?"Ενημέρωσα με email":"Contacted by email"}</button>}{r.phone&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void recordContact(r,"phone")}>{el?"Ενημέρωσα τηλεφωνικά":"Contacted by phone"}</button>}</div></>}</div>}
       </article>;})}
