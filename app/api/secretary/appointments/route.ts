@@ -11,7 +11,7 @@ export async function GET(req:Request) {
     const status=p.get("status")||"requested",offset=Number(p.get("offset")??"0");
     if(!appointmentStates.some(s=>s===status)||!Number.isSafeInteger(offset)||offset<0||offset>100000)return response({error:"invalid_filter"},400);
     const db=env.APPOINTMENTS_DB!;
-    const rows=await db.prepare("SELECT id,name,email,phone,mode,date,time,status,created_at FROM appointment_requests WHERE status=? ORDER BY date,time,id LIMIT 26 OFFSET ?").bind(status,offset).all<AppointmentRow>();
+    const rows=await db.prepare("SELECT a.id,a.name,a.email,a.phone,a.mode,a.date,a.time,a.status,a.created_at,c.contacted_at,c.channel AS contact_channel FROM appointment_requests a LEFT JOIN appointment_contact_receipts c ON c.appointment_id=a.id AND c.appointment_status=a.status WHERE a.status=? ORDER BY a.date,a.time,a.id LIMIT 26 OFFSET ?").bind(status,offset).all<AppointmentRow>();
     return response({appointments:rows.results.slice(0,25),hasMore:rows.results.length>25});
   }catch{return response({error:"unavailable"},503);}
 }
