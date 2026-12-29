@@ -81,3 +81,20 @@ D1 triggers record creation and state changes atomically.
 and `npm run smoke` against a running Next server. Local SQLite tests check
 validation, consent, transitions, idempotency, duplicate slot and audit.
 They are not a substitute for real Cloudflare deployment tests.
+
+## Manual contact follow-up
+
+After confirmation, rejection or cancellation, the secretary dashboard shows
+a pending-contact indicator. After actually contacting the client by email
+or telephone, the secretary can acknowledge the contact. No email, call or
+message is ever sent by this action. A receipt records only timestamp, operator,
+channel and the current appointment status; it contains no message or legal facts.
+The first receipt per status is immutable; repeating it is idempotent. A change
+from confirmed to cancelled creates a new contact obligation, not a reused receipt.
+The existing status transition remains independent of contact.
+
+Apply both 0001 and additive 0002_contact_receipts.sql to the isolated staging
+APPOINTMENTS_DB before testing the secure dashboard. Do not apply 0002 to CRM DB.
+Test secretary Access authorization and wrong-status/channel denial; verify SQLite
+constraints and retention cascade in staging, then get approval for production.
+The demo remains non-persistent; the receipt is not evidence of actual delivery.
