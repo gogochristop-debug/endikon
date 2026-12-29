@@ -68,3 +68,34 @@ test("manual contact acknowledgement is first-write, status-bound, channel-bound
  assert.equal(db.prepare("SELECT count(*) n FROM appointment_contact_receipts").get().n,0);
  db.close();
 });
+
+test("remote calendar dates and configured hourly availability",async()=>{
+ const {parseRemoteSchedule,remoteSlots,calendarDays,monthAt,dateInWindow}=await import("../lib/appointment-calendar.ts");
+ const raw=JSON.stringify({duration:60,days:{"2":[{start:9,end:19}]},closedDates:[]});
+ const schedule=parseRemoteSchedule(raw);
+ assert.ok(schedule);assert.equal(parseRemoteSchedule(undefined),null);
+ assert.equal(parseRemoteSchedule(JSON.stringify({duration:60,days:{"2":[{start:19,end:9}]},closedDates:[]})),null);
+ assert.equal(parseRemoteSchedule(JSON.stringify({duration:60,days:{"2":[{start:9,end:13},{start:12,end:19}]},closedDates:[]})),null);
+ assert.deepEqual(remoteSlots("2026-12-29",schedule,now),["09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00"]);
+ assert.deepEqual(remoteSlots("2026-12-29",schedule,now,[{time:"10:30",duration_minutes:30}]),["09:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00"]);
+ assert.deepEqual(remoteSlots("2026-12-28",schedule,now),[]);
+ assert.deepEqual(remoteSlots("2026-12-29",{...schedule,closedDates:["2026-12-29"]},now),[]);
+ assert.equal(dateInWindow("2026-12-27",now),false);
+ assert.equal(monthAt("2026-12-29",1),"2027-01-01");
+ assert.equal(calendarDays("2026-12-01").filter(Boolean).length,31);
+});
+test("migration rejects overlapping one-hour and half-hour reservations",()=>{
+ const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON");
+ for(const file of ["0001_appointments.sql","0002_contact_receipts.sql","0003_booking_duration.sql"])db.exec(readFileSync(new URL("../migrations/appointments/"+file,import.meta.url),"utf8"));
+ const insert=db.prepare("INSERT INTO appointment_requests(id,request_id,fingerprint,name,email,mode,date,time,status,duration_minutes,consent_at,created_at,updated_at,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+ const add=(id,time,status,duration)=>insert.run(id,id,"hash","Sample","sample@example.invalid","online","2027-01-05",time,status,duration,now.toISOString(),now.toISOString(),now.toISOString(),"public-booking");
+ add("a","10:00","confirmed",60);
+ assert.throws(()=>add("b","10:30","confirmed",30));
+ add("c","11:00","confirmed",60);
+ add("d","09:30","requested",60);
+ assert.throws(()=>db.exec("UPDATE appointment_requests SET status='confirmed' WHERE id='d'"));
+ db.exec("UPDATE appointment_requests SET status='cancelled' WHERE id='a'");
+ db.exec("UPDATE appointment_requests SET status='confirmed' WHERE id='d'");
+ assert.equal(db.prepare("SELECT status FROM appointment_requests WHERE id='d'").get().status,"confirmed");
+ db.close();
+});

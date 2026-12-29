@@ -9,7 +9,7 @@ export const appointmentTransitions: Record<AppointmentState, readonly Appointme
 };
 export const appointmentTimeZone = "Europe/Athens";
 export type AppointmentInput = { requestId: string; name: string; email: string; phone: string; mode: AppointmentMode; date: string; time: string; consent: true };
-export type AppointmentRow = { id: string; name: string; email: string | null; phone: string | null; mode: AppointmentMode; date: string; time: string; status: AppointmentState; created_at: string; contacted_at?: string | null; contact_channel?: ContactChannel | null };
+export type AppointmentRow = { id: string; name: string; email: string | null; phone: string | null; mode: AppointmentMode; date: string; time: string; status: AppointmentState; created_at: string; duration_minutes?: number; contacted_at?: string | null; contact_channel?: ContactChannel | null };
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
