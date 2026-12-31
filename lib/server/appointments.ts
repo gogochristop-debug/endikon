@@ -6,6 +6,11 @@ export type AppointmentEnv = {
   APPOINTMENTS_DB?: {prepare(sql:string):Statement};
   APPOINTMENTS_RATE_LIMIT?: {limit(input:{key:string}):Promise<{success:boolean}>};
   APPOINTMENTS_ENABLED?: string;
+  PAYMENTS_TEST_DB?: {prepare(sql:string):Statement};
+  STRIPE_TEST_CHECKOUT_ENABLED?: string;
+  STRIPE_TEST_SECRET_KEY?: string;
+  STRIPE_TEST_WEBHOOK_SECRET?: string;
+  CHECKOUT_TEST_ORIGIN?: string;
   REMOTE_APPOINTMENT_SCHEDULE?: string;
   REMOTE_AUTO_BOOKING_ENABLED?: string;
   SECRETARY_ENABLED?: string;
