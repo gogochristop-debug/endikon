@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState, type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarDays, Clock3, MapPin, Video, Phone, CheckCircle2, ShieldCheck} from "lucide-react";
-import {appointmentModes,appointmentStates,appointmentTransitions,localDateTime,validSlot,isContactState, type ContactChannel, type AppointmentMode,type AppointmentRow,type AppointmentState} from "@/lib/appointments";
+import {appointmentStates,appointmentTransitions,localDateTime,validSlot,isContactState, type ContactChannel, type AppointmentMode,type AppointmentRow,type AppointmentState} from "@/lib/appointments";
 import type {Lang} from "@/lib/content";
 import {AppointmentCalendar} from "./appointment-calendar";
 import {hourlySlots} from "@/lib/appointment-calendar";
@@ -10,73 +10,64 @@ import {hourlySlots} from "@/lib/appointment-calendar";
 const modeNames={el:{office:"Δια ζώσης",online:"Διαδικτυακά",phone:"Τηλεφωνικά"},en:{office:"In person",online:"Online",phone:"Telephone"}};
 const stateNames={el:{requested:"Νέα αιτήματα",confirmed:"Επιβεβαιωμένα",declined:"Απορριφθέντα",cancelled:"Ακυρωμένα",completed:"Ολοκληρωμένα"},en:{requested:"New requests",confirmed:"Confirmed",declined:"Declined",cancelled:"Cancelled",completed:"Completed"}};
 const modeIcons={office:MapPin,online:Video,phone:Phone};
-const times=Array.from({length:34},(_,i)=>String(6+Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00"));
 
-export function AppointmentBooking({lang,initialMode="online"}:{lang:Lang;initialMode?:AppointmentMode}) {
+export function AppointmentBooking({lang}:{lang:Lang;initialMode?:AppointmentMode}) {
   const el=lang==="el";
-  const [enabled,setEnabled]=useState(false),[checked,setChecked]=useState(false),[autoConfirm,setAutoConfirm]=useState(false),[duration,setDuration]=useState<number|null>(null),[available,setAvailable]=useState<string[]>([]),[availabilityError,setAvailabilityError]=useState(false),[refresh,setRefresh]=useState(0);
-  const [mode,setMode]=useState<AppointmentMode>(initialMode),[date,setDate]=useState(""),[time,setTime]=useState("");
-  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[submitted,setSubmitted]=useState(false);
+  const [enabled,setEnabled]=useState(false),[checked,setChecked]=useState(false),[available,setAvailable]=useState<string[]>([]),[error,setError]=useState(false);
+  const [date,setDate]=useState(""),[time,setTime]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[refresh,setRefresh]=useState(0);
   const requestId=useRef<string|null>(null);
   useEffect(()=>{
-    const controller=new AbortController();
-    const params=new URLSearchParams({mode});if(date)params.set("date",date);
-    fetch("/api/appointments?"+params,{cache:"no-store",signal:controller.signal}).then(async res=>{
-      if(!res.ok)throw Error();const data=await res.json();if(controller.signal.aborted)return;
-      setEnabled(data.enabled===true);setAutoConfirm(data.autoConfirm===true);setDuration(typeof data.duration==="number"?data.duration:null);setAvailable(Array.isArray(data.slots)?data.slots.filter((v:unknown)=>typeof v==="string"&&hourlySlots.includes(v)):[]);setAvailabilityError(false);
-    }).catch(()=>{if(!controller.signal.aborted)setAvailabilityError(true);}).finally(()=>{if(!controller.signal.aborted)setChecked(true);});
-    return ()=>controller.abort();
-  },[mode,date,refresh]);
-  const reset=()=>{requestId.current=null;setNotice("");setSubmitted(false);};
-  function chooseDate(next:string){if(next===date)return;reset();setChecked(false);setAvailable([]);setTime("");setDate(next);}
-  function chooseMode(next:AppointmentMode){if(next===mode)return;reset();setChecked(false);setAvailable([]);setTime("");setMode(next);}
-  const slots=date?(enabled&&mode!=="office"?available:(mode==="office"?times:hourlySlots.filter(t=>t>="09:00"&&t<"19:00")).filter(t=>validSlot(date,t,new Date()))):[];
-  async function submit(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();if(busy||submitted||!checked||availabilityError||!slots.includes(time))return;
-    if(!validSlot(date,time,new Date())){setNotice(el?"Επίλεξε μελλοντική ημερομηνία και ώρα μέσα στις επόμενες 90 ημέρες.":"Choose a future date and time within the next 90 days.");return;}
-    if(!enabled){
-      setNotice(mode==="office"?(el?"Δοκιμαστικό αίτημα μόνο στην οθόνη. Δεν στάλθηκε ή αποθηκεύτηκε τίποτα.":"Demo request on screen only. Nothing was sent or saved."):(el?"Δοκιμαστική κράτηση · δεν δεσμεύτηκε πραγματικό ραντεβού και δεν στάλθηκε τίποτα.":"Demo booking · no real appointment was reserved or message sent."));return;
-    }
-    const form=new FormData(event.currentTarget);
-    requestId.current??=crypto.randomUUID();
-    setBusy(true);setNotice("");
+    const c=new AbortController();
+    fetch("/api/appointments?"+new URLSearchParams(date?{date}:{}),{cache:"no-store",signal:c.signal}).then(async r=>{
+      if(!r.ok)throw Error();const p=await r.json();if(c.signal.aborted)return;
+      setEnabled(p.enabled===true);setAvailable(Array.isArray(p.slots)?p.slots.filter((v:unknown)=>typeof v==="string"&&hourlySlots.includes(v)):[]);setError(false);
+    }).catch(()=>{if(!c.signal.aborted)setError(true);}).finally(()=>{if(!c.signal.aborted)setChecked(true);});
+    return ()=>c.abort();
+  },[date,refresh]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search),ref=params.get("reference");
+    if(!ref||!params.has("payment"))return;
+    const c=new AbortController();
+    fetch("/api/appointments?"+new URLSearchParams({reference:ref}),{cache:"no-store",signal:c.signal}).then(async r=>{
+      if(!r.ok)throw Error();const p=await r.json();if(c.signal.aborted)return;
+      setNotice(p.paymentState==="paid"?(el?"Η δοκιμαστική πληρωμή επαληθεύτηκε. Δεν δημιουργήθηκε πραγματικό ραντεβού Teams.":"Test payment verified. No real Teams appointment was created."):p.paymentState==="expired"?(el?"Η δοκιμαστική δέσμευση έληξε.":"The test hold expired."):(el?"Η πληρωμή δεν έχει επιβεβαιωθεί. Ανανεώστε τη σελίδα για έλεγχο.":"Payment not confirmed. Refresh to check."));
+    }).catch(()=>{if(!c.signal.aborted)setNotice(el?"Δεν επιβεβαιώθηκε δοκιμαστική πληρωμή.":"Test payment was not verified.");});
+    return ()=>c.abort();
+  },[el]);
+  const slots=date?(enabled?available:hourlySlots.filter(t=>t>="09:00"&&t<"19:00"&&validSlot(date,t,new Date()))):[];
+  function selectDate(next:string){if(next===date)return;requestId.current=null;setNotice("");setChecked(false);setAvailable([]);setTime("");setDate(next);}
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(busy||!checked||error||!slots.includes(time))return;
+    if(!enabled){setNotice(el?"Προεπισκόπηση μόνο. Δεν έγινε πληρωμή ή κράτηση.":"Preview only. No payment or booking was made.");return;}
+    requestId.current??=crypto.randomUUID();setBusy(true);setNotice("");
     try{
-      const res=await fetch("/api/appointments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requestId:requestId.current,name:form.get("name"),email:form.get("email"),phone:form.get("phone"),consent:form.has("consent"),mode,date,time})});
-      if(res.status===409){setNotice(el?"Η ώρα δεν είναι πλέον διαθέσιμη. Επιλέξτε άλλη ώρα.":"This time is no longer available. Choose another slot.");setTime("");requestId.current=null;setChecked(false);setRefresh(r=>r+1);return;}
-      if(!res.ok)throw Error();
-      const p=await res.json();setSubmitted(true);
-      const message=p.status==="confirmed"?(el?"Το ραντεβού κρατήθηκε. Η γραμματεία θα επικοινωνήσει για τις οδηγίες σύνδεσης. Κωδικός: ":"Your appointment is reserved. The secretary will contact you with connection details. Reference: "):p.status==="requested"?(el?"Το αίτημα καταχωρίστηκε και αναμένει επικοινωνία από τη γραμματεία. Κωδικός: ":"Your request was recorded and awaits contact from the secretary. Reference: "):(el?"Το προηγούμενο αίτημα υπάρχει. Επικοινωνήστε με τη γραμματεία. Κωδικός: ":"The previous request exists. Contact the secretary. Reference: ");
-      setNotice(message+p.reference);
-    }catch{setNotice(el?"Η καταχώριση δεν επιβεβαιώθηκε. Δοκίμασε ξανά ή επικοινώνησε με το γραφείο.":"Submission was not confirmed. Retry or contact the office.");}
+      const r=await fetch("/api/appointments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requestId:requestId.current,date,time,lang})});
+      if(r.status===409){setNotice(el?"Η ώρα δεν είναι διαθέσιμη.":"This slot is unavailable.");setTime("");requestId.current=null;setChecked(false);setRefresh(x=>x+1);return;}
+      if(!r.ok)throw Error();const p=await r.json();
+      if(p.checkoutUrl){const u=new URL(p.checkoutUrl);if(u.protocol!=="https:"||u.hostname!=="checkout.stripe.com"||u.username||u.password)throw Error();window.location.assign(u.href);return;}
+      setNotice(p.paymentState==="paid"?(el?"Η δοκιμαστική πληρωμή επαληθεύτηκε.":"Test payment verified."):(el?"Αναμένεται επιβεβαίωση δοκιμής.":"Awaiting test confirmation."));
+    }catch{setNotice(el?"Η δοκιμή δεν επιβεβαιώθηκε. Επαναλάβετε την ίδια επιλογή, χωρίς πραγματικά στοιχεία.":"Test not confirmed. Retry the same selection without real details.");}
     finally{setBusy(false);}
   }
   return <section className="section page-section booking-section">
-    <div><span className="eyebrow">{el?"ΕΠΙΚΟΙΝΩΝΙΑ":"CONTACT"}</span><h1>{el?"Ζητήστε ραντεβού":"Request an appointment"}</h1>
-      <p className="lead">{el?"Επιλέξτε τρόπο συνάντησης, ημέρα και ώρα. Η γραμματεία θα επικοινωνήσει για τις οδηγίες του ραντεβού.":"Choose the meeting format, date and time. The secretary will contact you with appointment details."}</p>
-      <div className="booking-info"><CalendarDays/><p>{autoConfirm?(el?"Η διαθέσιμη ώρα κρατείται κατά την επιτυχή υποβολή.":"A free slot is reserved when submission succeeds."):(el?"Η επιλογή ώρας είναι αίτημα, όχι αυτόματη κράτηση.":"Your preferred time is a request, not an automatic booking.")}</p></div>
-      <div className="booking-info"><ShieldCheck/><p>{el?"Μην αποστέλλετε στοιχεία υπόθεσης ή εμπιστευτικά έγγραφα μέσω της φόρμας.":"Do not submit case details or confidential documents through this form."}</p></div>
+    <div><span className="eyebrow">{el?"ΨΗΦΙΑΚΗ ΝΟΜΙΚΗ ΣΥΜΒΟΥΛΗ":"ONLINE LEGAL CONSULTATION"}</span><h1>{el?"Νομική συμβουλή μέσω Microsoft Teams":"Legal consultation via Microsoft Teams"}</h1>
+      <p className="lead">{el?"Επιλέξτε ημέρα και ώρα για ατομική διαδικτυακή συνάντηση 60 λεπτών, από τον χώρο σας.":"Choose a date and time for a private 60-minute online meeting, wherever you are."}</p>
+      <div className="booking-info"><Video/><p>Microsoft Teams · 60 {el?"λεπτά":"minutes"} · <strong>40 €</strong></p></div>
+      <div className="booking-info"><CalendarDays/><p>{el?"09:00–19:00, ώρα Ελλάδας. Η κράτηση οριστικοποιείται μόνο μετά την επιβεβαίωση της πληρωμής.":"09:00–19:00, Greece time. Booking is confirmed only after verified payment."}</p></div>
+      <div className="booking-info"><ShieldCheck/><p>{el?"Δοκιμαστική λειτουργία. Μην εισάγετε πραγματικά προσωπικά στοιχεία ή πραγματική κάρτα.":"Test mode. Do not enter real personal data or card details."}</p></div>
       <Link className="text-link" href={`/${lang}/contact`}>{el?"Επικοινωνία με το γραφείο":"Contact the office"}</Link>
     </div>
-    <form className="booking-panel" onSubmit={submit} onChange={reset}>
-      <div className="booking-banner" role="status">{!checked?(el?"Έλεγχος διαθεσιμότητας συστήματος…":"Checking system availability…"):availabilityError?(el?"Αδυναμία ελέγχου · ανανεώστε τη σελίδα":"Unable to check · refresh the page"):enabled?(autoConfirm?(el?"Απευθείας κράτηση τηλεραντεβού":"Direct remote booking"):(el?"Αίτημα προς τη γραμματεία":"Request to the secretary")):(el?"Δοκιμαστική λειτουργία · Δεν καταχωρίζονται πραγματικά αιτήματα":"Demo mode · No real requests are recorded")}</div>
-      <fieldset disabled={busy||!checked}><legend>{el?"Τρόπος συνάντησης":"Meeting format"}</legend><div className="booking-modes">
-        {appointmentModes.map(m=>{const Icon=modeIcons[m];return <label key={m} className={mode===m?"selected":""}><input type="radio" name="mode" value={m} checked={mode===m} onChange={()=>chooseMode(m)}/><Icon size={21}/><span>{modeNames[lang][m]}</span></label>;})}
-      </div></fieldset>
-      <fieldset disabled={busy||submitted}><legend>{el?"Επιλέξτε ημερομηνία και ώρα":"Choose a date and time"}</legend>
-        <AppointmentCalendar lang={lang} date={date} onSelect={chooseDate} disabled={busy||submitted}/>
-        {date&&<div className="calendar-times"><div className="calendar-time-heading"><strong>{el?"Ώρα Ελλάδας":"Greece time"}</strong>{(duration||mode!=="office")&&<span className="booking-muted">{enabled?duration??60:60} {el?"λεπτά":"min"}</span>}</div>
-          {!checked?<p role="status">{el?"Έλεγχος ωρών…":"Checking times…"}</p>:availabilityError?<p role="status">{el?"Δεν φορτώθηκαν οι ώρες.":"Times could not be loaded."}</p>:slots.length===0?<p className="booking-muted">{el?"Δεν υπάρχουν επιλογές για αυτή την ημέρα.":"No time options for this day."}</p>:<div className="calendar-slot-grid" role="group" aria-label={el?"Επιλογή ώρας":"Choose time"}>{slots.map(t=><button type="button" key={t} aria-pressed={time===t} className={time===t?"calendar-slot selected":"calendar-slot"} disabled={busy||submitted} onClick={()=>{reset();setTime(t);}}>{t}</button>)}</div>}
-          {!enabled&&checked&&!availabilityError&&<p className="booking-muted">{el?"Ενδεικτικές ώρες, όχι πραγματική διαθεσιμότητα.":"Sample times, not real availability."}</p>}
+    <form className="booking-panel" onSubmit={submit}>
+      <div className="booking-banner" role="status">{!checked?(el?"Έλεγχος διαθεσιμότητας…":"Checking availability…"):error?(el?"Αδυναμία ελέγχου":"Availability unavailable"):enabled?(el?"Stripe TEST · Χωρίς πραγματική χρέωση":"Stripe TEST · No real charge"):(el?"Προεπισκόπηση · Χωρίς πραγματικές κρατήσεις":"Preview · No real bookings")}</div>
+      <fieldset disabled={busy}><legend>{el?"Επιλέξτε ημερομηνία και ώρα":"Choose a date and time"}</legend>
+        <AppointmentCalendar lang={lang} date={date} onSelect={selectDate} disabled={busy}/>
+        {date&&<div className="calendar-times"><div className="calendar-time-heading"><strong>{el?"Ώρα Ελλάδας":"Greece time"}</strong><span>60 {el?"λεπτά":"min"}</span></div>
+          {!checked?<p role="status">{el?"Έλεγχος ωρών…":"Checking times…"}</p>:error?<p role="status">{el?"Δεν φορτώθηκαν οι ώρες.":"Times could not be loaded."}</p>:slots.length===0?<p className="booking-muted">{el?"Δεν υπάρχουν διαθέσιμες ώρες.":"No available times."}</p>:<div className="calendar-slot-grid" role="group" aria-label={el?"Επιλογή ώρας":"Choose time"}>{slots.map(t=><button type="button" key={t} aria-pressed={time===t} className={time===t?"calendar-slot selected":"calendar-slot"} disabled={busy} onClick={()=>{if(time!==t){requestId.current=null;setNotice("");setTime(t);}}}>{t}</button>)}</div>}
+          {!enabled&&checked&&!error&&<p className="booking-muted">{el?"Ενδεικτικές ώρες, όχι πραγματική διαθεσιμότητα.":"Sample times, not real availability."}</p>}
         </div>}
       </fieldset>
-      {enabled&&!availabilityError&&<fieldset disabled={busy||submitted||!checked}><legend>{el?"Στοιχεία επικοινωνίας":"Contact details"}</legend>
-        <label>{el?"Ονοματεπώνυμο":"Full name"}<input name="name" autoComplete="name" maxLength={120} required/></label>
-        <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required={mode==="online"}/></label>
-        <label>{el?"Τηλέφωνο":"Telephone"}<input name="phone" type="tel" autoComplete="tel" maxLength={40} required={mode==="phone"}/></label>
-        <p className="booking-muted">{el?"Συμπληρώστε τουλάχιστον email ή τηλέφωνο.":"Enter at least an email or telephone number."}</p>
-        <label className="booking-consent"><input type="checkbox" name="consent" required/>{el?"Ζητώ να χρησιμοποιηθούν τα στοιχεία επικοινωνίας μου για τη διαχείριση του αιτήματος ραντεβού.":"I request that my contact details be used to manage this appointment request."}</label>
-      </fieldset>}
-      <button className="button" type="submit" disabled={!checked||availabilityError||busy||submitted||!slots.includes(time)}>{enabled?(autoConfirm?(el?"Κλείσιμο τηλεραντεβού":"Book remote appointment"):(el?"Υποβολή αιτήματος":"Submit request")):(mode==="office"?(el?"Δοκιμή αιτήματος":"Try sample request"):(el?"Δοκιμή κράτησης":"Try sample booking"))} <CalendarDays size={18}/></button>
+      <div className="booking-info"><strong>{el?"Νομική συμβουλή":"Legal consultation"} · 60 min · 40 €</strong></div>
+      <button className="button" type="submit" disabled={!checked||error||busy||!slots.includes(time)}>{enabled?(el?"Δοκιμαστική πληρωμή · 40 €":"Test payment · €40"):(el?"Προεπισκόπηση κράτησης · 40 €":"Preview booking · €40")} <CalendarDays size={18}/></button>
       {notice&&<p className="booking-result" role="status">{notice}</p>}
     </form>
   </section>;
