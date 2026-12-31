@@ -99,3 +99,38 @@ test("migration rejects overlapping one-hour and half-hour reservations",()=>{
  assert.equal(db.prepare("SELECT status FROM appointment_requests WHERE id='d'").get().status,"confirmed");
  db.close();
 });
+
+test("test checkout accepts only matching Stripe sandbox payment",async()=>{
+ const {validSession,sessionOutcome,checkoutTestOrigin,checkoutUrl,stripeSignature}=await import("../lib/consultation-payment.ts");
+ const {createHmac}=await import("node:crypto");
+ const ref=base.requestId;
+ const s={id:"cs_test_abc",livemode:false,mode:"payment",currency:"eur",amount_total:4000,client_reference_id:ref,metadata:{booking_ref:ref},status:"complete",payment_status:"paid",url:"https://checkout.stripe.com/c/pay/test"};
+ assert.ok(validSession(s,ref));assert.equal(sessionOutcome(s),"paid");
+ for(const bad of [{livemode:true},{amount_total:5000},{currency:"usd"},{id:"cs_live_abc"},{metadata:{booking_ref:"other"}}])assert.equal(validSession({...s,...bad},ref),false);
+ assert.equal(sessionOutcome({...s,payment_status:"unpaid"}),null);
+ assert.equal(checkoutUrl({...s,url:"https://checkout.stripe.com.example.com/"}),null);
+ assert.equal(checkoutTestOrigin("https://www.endikon.com","https://www.endikon.com"),false);
+ assert.equal(checkoutTestOrigin("https://sandbox.example.com","https://sandbox.example.com"),true);
+ const raw=new TextEncoder().encode('{"livemode":false}'),timestamp=1000,secret="whsec_test";
+ const signature=createHmac("sha256",secret).update(timestamp+".").update(raw).digest("hex");
+ assert.ok(await stripeSignature(raw,"t=1000,v1="+signature,secret,1001));
+ assert.equal(await stripeSignature(raw,"t=1000,v1="+signature,secret,1301),false);
+ assert.equal(await stripeSignature(new TextEncoder().encode("{}"),"t=1000,v1="+signature,secret,1001),false);
+});
+test("payment holds prevent overlap and only confirmed payment can reserve",()=>{
+ const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON");
+ for(const name of ["0001_appointments","0002_contact_receipts","0003_booking_duration","0004_test_payment_holds"])db.exec(readFileSync(new URL("../migrations/appointments/"+name+".sql",import.meta.url),"utf8"));
+ const insert=db.prepare("INSERT INTO appointment_requests(id,request_id,fingerprint,name,email,mode,date,time,status,duration_minutes,consent_at,created_at,updated_at,actor_id,payment_state,payment_amount_cents) VALUES(?,?,?,'Test Client','test@example.invalid','online','2027-01-05',?,'requested',60,?,?,?,'test-checkout','pending',?)");
+ const hold=(id,time,amount=4000)=>insert.run(id,id,"hash",time,now.toISOString(),now.toISOString(),now.toISOString(),amount);
+ hold("a","10:00");assert.throws(()=>hold("b","10:30"));assert.throws(()=>hold("bad","12:00",5000));hold("b","11:00");
+ assert.throws(()=>db.exec("UPDATE appointment_requests SET status='confirmed' WHERE id='a'"));
+ assert.throws(()=>db.exec("UPDATE appointment_requests SET status='confirmed',payment_state='paid' WHERE id='a'"));
+ db.exec("UPDATE appointment_requests SET stripe_session_id='cs_test_a' WHERE id='a'");
+ db.exec("UPDATE appointment_requests SET status='confirmed',payment_state='paid' WHERE id='a'");
+ assert.throws(()=>hold("c","10:30"));
+ db.exec("UPDATE appointment_requests SET stripe_session_id='cs_test_b' WHERE id='b'");
+ db.exec("UPDATE appointment_requests SET status='cancelled',payment_state='expired' WHERE id='b'");
+ hold("c","11:00");
+ assert.throws(()=>db.exec("UPDATE appointment_requests SET status='confirmed',payment_state='paid' WHERE id='b'"));
+ db.close();
+});
