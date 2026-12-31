@@ -1,23 +1,18 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
-import {ArrowRight, CalendarDays, FileText, FolderOpen, LaptopMinimal, MapPin, Phone, ShieldCheck, Video} from "lucide-react";
+import {ArrowRight, CalendarDays, FileText, FolderOpen, LaptopMinimal, ShieldCheck, Video} from "lucide-react";
 import {services, type Lang} from "@/lib/content";
-import type {AppointmentMode} from "@/lib/appointments";
 
 type Goal = "new" | "appointment" | "existing";
-const modeIcons = {online:Video,phone:Phone,office:MapPin};
-const modes = {el:{online:"Βιντεοκλήση",phone:"Τηλεφωνικά",office:"Στο γραφείο"},en:{online:"Video consultation",phone:"Telephone",office:"At the office"}};
-
 export function DigitalStart({lang}:{lang:Lang}) {
   const el=lang==="el";
   const [goal,setGoal]=useState<Goal>("new");
   const [service,setService]=useState("");
-  const [mode,setMode]=useState<AppointmentMode>("online");
   const href=(path:string)=>"/"+lang+"/"+path;
   const goals=[
     {id:"new" as const,Icon:FileText,title:el?"Νέα υπόθεση":"New matter",desc:el?"Βρείτε την κατάλληλη υπηρεσία.":"Find the right service."},
-    {id:"appointment" as const,Icon:CalendarDays,title:el?"Ραντεβού":"Appointment",desc:el?"Επιλέξτε τρόπο επικοινωνίας.":"Choose a meeting format."},
+    {id:"appointment" as const,Icon:CalendarDays,title:el?"Ραντεβού":"Appointment",desc:el?"Νομική συμβουλή μέσω Teams.":"Legal consultation via Teams."},
     {id:"existing" as const,Icon:FolderOpen,title:el?"Υπάρχουσα υπόθεση":"Existing matter",desc:el?"Δείτε πώς οργανώνεται η υπόθεση στην πύλη.":"See how the portal organises your matter."},
   ];
   return <section className="section page-section digital-start">
@@ -46,11 +41,9 @@ export function DigitalStart({lang}:{lang:Lang}) {
         <Link className="text-link" href={href("appointments?mode=online")}>{el?"Προτιμώ διαδικτυακό ραντεβού":"I prefer an online consultation"} <ArrowRight size={17}/></Link>
       </div>}
       {goal==="appointment"&&<div className="digital-next">
-        <fieldset><legend>{el?"Πώς προτιμάτε να επικοινωνήσουμε;":"How would you prefer to meet?"}</legend>
-          <div className="digital-modes">{(["online","phone","office"] as const).map(m=>{const Icon=modeIcons[m];return <label key={m} className={mode===m?"chosen":""}><input type="radio" name="digital-mode" checked={mode===m} onChange={()=>setMode(m)}/><Icon size={20} aria-hidden="true"/>{modes[lang][m]}</label>;})}</div>
-        </fieldset>
-        <p className="digital-status">{el?"Η επόμενη σελίδα ελέγχει αν η υποβολή αιτημάτων είναι ενεργή. Η ώρα που επιλέγετε δεν αποτελεί επιβεβαιωμένη κράτηση.":"The next page checks whether appointment requests are enabled. Your preferred time is not a confirmed booking."}</p>
-        <Link className="button" href={href("appointments?mode="+mode)}>{el?"Συνέχεια στα ραντεβού":"Continue to appointments"} <ArrowRight size={17}/></Link>
+        <p><Video size={20}/> Microsoft Teams · 60 {el?"λεπτά":"minutes"} · <strong>40 €</strong></p>
+        <p className="digital-status">{el?"Η διαδικασία κράτησης και πληρωμής είναι σε δοκιμαστική λειτουργία.":"Booking and payment are in test mode."}</p>
+        <Link className="button" href={href("appointments")}>{el?"Συνέχεια στα ραντεβού":"Continue to appointments"} <ArrowRight size={17}/></Link>
       </div>}
       {goal==="existing"&&<div className="digital-next">
         <p className="digital-status">{el?"Η πύλη πελάτη είναι προς το παρόν επίδειξη με πλασματικά δεδομένα. Δεν είναι διαθέσιμη η προβολή πραγματικών υποθέσεων ή η αποστολή εγγράφων.":"The client portal currently shows fictional demo data. Real case access and document submission are not available."}</p>
@@ -64,7 +57,7 @@ export function DigitalStart({lang}:{lang:Lang}) {
 export function DigitalJourney({lang}:{lang:Lang}) {
   const el=lang==="el";
   const steps=[
-    {Icon:Video,title:el?"Επικοινωνία από απόσταση":"Remote communication",desc:el?"Προγραμματισμός διαδικτυακής ή τηλεφωνικής συνάντησης με έγκριση της γραμματείας.":"Online or telephone appointments with secretary approval."},
+    {Icon:Video,title:el?"Επικοινωνία από απόσταση":"Remote communication",desc:el?"Προγραμματισμός διαδικτυακής νομικής συμβουλής μέσω Microsoft Teams.":"Online legal consultation via Microsoft Teams."},
     {Icon:FolderOpen,title:el?"Ηλεκτρονική οργάνωση":"Digital organisation",desc:el?"Στόχος είναι τα δικαιολογητικά και η ενημέρωση της υπόθεσης να συγκεντρώνονται σε ασφαλή πύλη πελάτη.":"The aim is to bring documents and case updates into a secure client portal."},
     {Icon:LaptopMinimal,title:el?"Λιγότερες μετακινήσεις":"Fewer visits",desc:el?"Φυσική παρουσία όπου απαιτείται ή όταν την προτιμάτε.":"In-person visits where required or preferred."},
   ];
