@@ -66,9 +66,9 @@ assert.match(guide, /Ξεκινήστε από τον χώρο σας/);
 assert.match(guide, /name="digital-goal"/);
 assert.ok(!guide.includes('name="email"'), "Guide collects no email");
 const remote = await (await fetch(`${base}/en/appointments?mode=phone`)).text();
-assert.match(remote, /<input[^>]*value="phone"[^>]*checked|<input[^>]*checked[^>]*value="phone"/, "Phone preference preselected");
-const invalidMode = await (await fetch(`${base}/en/appointments?mode=invalid`)).text();
-assert.match(invalidMode, /<input[^>]*value="online"[^>]*checked|<input[^>]*checked[^>]*value="online"/, "Invalid mode defaults to online");
+assert.match(remote, /Microsoft Teams/);
+assert.match(remote, /40 €/);
+assert.ok(!remote.includes('name="mode"'), "No free/phone booking selector");
 console.log(
   `PASS: ${count} localized routes, demo metadata, disabled uploads, 404s, Greek redirect, static assets and quote preselection.`,
 );

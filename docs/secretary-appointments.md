@@ -127,3 +127,27 @@ The demo remains non-persistent; the receipt is not evidence of actual delivery.
 - Before enabling: confirm weekdays, holidays, privacy/retention, anti-abuse and
   Access settings; test real Cloudflare D1 interval races and idempotent retry,
   rollback plan and mobile calendar. Apply migrations to isolated staging only.
+
+## Paid Teams consultation — isolated sandbox (not approved for live)
+The new public booking preview offers Microsoft Teams only, 60 minutes, €40.
+The prior public free-booking endpoint is deliberately disabled in this branch.
+No live Stripe key, real personal data, email or meeting creation is supported.
+Before testing, create a separate staging Worker and a fresh D1 database; apply
+appointment migrations 0001–0004 to that database ONLY. Bind it as PAYMENTS_TEST_DB,
+never to the existing production appointments database. Configure
+STRIPE_TEST_CHECKOUT_ENABLED=true, CHECKOUT_TEST_ORIGIN (exact HTTPS staging origin,
+not endikon.com or its subdomains), STRIPE_TEST_SECRET_KEY (sk_test_), and
+STRIPE_TEST_WEBHOOK_SECRET (whsec_); keep rate limiting and a reviewed 60-minute
+REMOTE_APPOINTMENT_SCHEDULE. The webhook endpoint is /api/appointments/payment-webhook
+for checkout.session.completed and checkout.session.expired. Use fictional information
+in Stripe sandbox. Verify checkout, cancel, expiry, retry and duplicate webhook delivery.
+A hold is reserved before Checkout, with 35-minute session expiry and no booking
+less than one hour ahead. Pending slots are released only after verified provider
+expiry; ambiguous session creation failures require administrator reconciliation
+and cannot be cleared merely by the browser returning. No actual payments are enabled.
+For staging secretary visibility only, use the same isolated database for
+APPOINTMENTS_DB; pending holds cannot be manually confirmed due to D1 guards.
+Before production: confirm weekdays/holidays and taxes/receipt handling, separate
+law-office merchant account, cancellation/refund policy, secure client identity/contact
+and consent, automated secretary email, Teams meeting generation, reconciliation
+and review, then require explicit merge/deployment approval.
