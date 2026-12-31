@@ -1,6 +1,6 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { verifyAdminAccess } from "./access-auth";
+import { verifyAccessIdentity } from "../security/cloudflare-access";
 type Statement = { bind(...values: unknown[]): Statement; first<T>(): Promise<T|null>; all<T>(): Promise<{results:T[]}>; run(): Promise<{meta:{changes:number}}> };
 export type AppointmentEnv = {
   APPOINTMENTS_DB?: {prepare(sql:string):Statement};
@@ -24,8 +24,8 @@ export function intakeConfigured(env: AppointmentEnv): boolean {
 }
 export async function secretaryAuthorized(req:Request,env:AppointmentEnv) {
   if (!secretaryConfigured(env)) return false;
-  return verifyAdminAccess(req.headers.get("cf-access-jwt-assertion"),{
-    teamDomain:env.ACCESS_TEAM_DOMAIN!,audience:env.ACCESS_SECRETARY_AUD!,adminEmail:env.ACCESS_SECRETARY_EMAIL!,
+  return verifyAccessIdentity(req.headers.get("cf-access-jwt-assertion"),{
+    teamDomain:env.ACCESS_TEAM_DOMAIN!,audience:env.ACCESS_SECRETARY_AUD!,allowedEmail:env.ACCESS_SECRETARY_EMAIL!,
   });
 }
 export function response(data:unknown,status=200) {
